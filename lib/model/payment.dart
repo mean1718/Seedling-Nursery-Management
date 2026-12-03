@@ -1,4 +1,4 @@
-enum PaymentMethod { cash, bankTransfer, khqr, other }
+enum PaymentMethod { cash, bankTransfer, khqr }
 
 class Payment {
   final String id;

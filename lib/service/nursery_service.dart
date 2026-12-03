@@ -1,4 +1,3 @@
-
 import '../model/customer.dart';
 import '../model/customer_order.dart';
 import '../model/growth_record.dart';
@@ -235,6 +234,11 @@ class NurseryService {
           throw ArgumentError('Payment ID already exists.');
         }
       }
+    }
+
+    // The payment cannot be more than the remaining balance
+    if (payment.amount > order.balance) {
+      throw ArgumentError('Payment amount cannot exceed the remaining balance.');
     }
 
     // Add the payment to the order

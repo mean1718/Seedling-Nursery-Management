@@ -134,6 +134,60 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('Calculate the expected ready date from the growing days', () {
+      final type = SeedlingType(
+        id: 'S001',
+        name: 'Tomato',
+        growingDays: 30,
+        price: 1000,
+        minimumStock: 10,
+      );
+
+      final batch = ProductionBatch(
+        id: 'B001',
+        seedlingType: type,
+        sowingDate: DateTime(2026, 1, 1),
+        quantity: 100,
+      );
+
+      expect(batch.readyDate.difference(batch.sowingDate).inDays, 30);
+    });
+
+    test('Reject duplicate batch ID', () {
+      final service = NurseryService();
+
+      final type = SeedlingType(
+        id: 'S001',
+        name: 'Tomato',
+        growingDays: 30,
+        price: 1000,
+        minimumStock: 10,
+      );
+
+      service.addSeedlingType(type);
+
+      final batch1 = ProductionBatch(
+        id: 'B001',
+        seedlingType: type,
+        sowingDate: DateTime(2026, 1, 1),
+        quantity: 100,
+      );
+
+      final batch2 = ProductionBatch(
+        id: 'B001',
+        seedlingType: type,
+        sowingDate: DateTime(2026, 1, 5),
+        quantity: 50,
+      );
+
+      service.addBatch(batch1);
+
+      expect(
+        () => service.addBatch(batch2),
+        throwsArgumentError,
+      );
+    });
   });
 
   // growth record test
@@ -448,6 +502,193 @@ void main() {
         throwsStateError,
       );
     });
+
+    test('Reject an order with no items', () {
+      final service = NurseryService();
+
+      final customer = Customer(
+        id: 'C001',
+        name: 'Dara',
+        phone: '012345678',
+        address: 'Phnom Penh',
+      );
+
+      service.addCustomer(customer);
+
+      final order = CustomerOrder(
+        id: 'O001',
+        customer: customer,
+        date: DateTime(2026, 2, 1),
+        details: [],
+      );
+
+      expect(
+        () => service.addOrder(order),
+        throwsArgumentError,
+      );
+
+      expect(service.orders.isEmpty, true);
+    });
+
+    test('Mark a batch as completed when all stock is sold', () {
+      final service = NurseryService();
+
+      final type = SeedlingType(
+        id: 'S001',
+        name: 'Tomato',
+        growingDays: 30,
+        price: 1000,
+        minimumStock: 10,
+      );
+
+      service.addSeedlingType(type);
+
+      final batch = ProductionBatch(
+        id: 'B001',
+        seedlingType: type,
+        sowingDate: DateTime(2026, 1, 1),
+        quantity: 100,
+      );
+
+      batch.approveAsReady(approvedQuantity: 100);
+      service.addBatch(batch);
+
+      final customer = Customer(
+        id: 'C001',
+        name: 'Dara',
+        phone: '012345678',
+        address: 'Phnom Penh',
+      );
+
+      service.addCustomer(customer);
+
+      final order = CustomerOrder(
+        id: 'O001',
+        customer: customer,
+        date: DateTime(2026, 2, 1),
+        details: [
+          OrderDetail(
+            batch: batch,
+            quantity: 100,
+            unitPrice: 1000,
+          ),
+        ],
+      );
+
+      service.addOrder(order);
+
+      expect(batch.availableQuantity, 0);
+      expect(batch.status, BatchStatus.completed);
+    });
+
+    test('Reject an order when the same batch is added twice and exceeds stock', () {
+      final service = NurseryService();
+
+      final type = SeedlingType(
+        id: 'S001',
+        name: 'Tomato',
+        growingDays: 30,
+        price: 1000,
+        minimumStock: 10,
+      );
+
+      service.addSeedlingType(type);
+
+      final batch = ProductionBatch(
+        id: 'B001',
+        seedlingType: type,
+        sowingDate: DateTime(2026, 1, 1),
+        quantity: 100,
+      );
+
+      batch.approveAsReady(approvedQuantity: 30);
+      service.addBatch(batch);
+
+      final customer = Customer(
+        id: 'C001',
+        name: 'Dara',
+        phone: '012345678',
+        address: 'Phnom Penh',
+      );
+
+      service.addCustomer(customer);
+
+      final order = CustomerOrder(
+        id: 'O001',
+        customer: customer,
+        date: DateTime(2026, 2, 1),
+        details: [
+          OrderDetail(
+            batch: batch,
+            quantity: 20,
+            unitPrice: 1000,
+          ),
+          OrderDetail(
+            batch: batch,
+            quantity: 20,
+            unitPrice: 1000,
+          ),
+        ],
+      );
+
+      expect(
+        () => service.addOrder(order),
+        throwsStateError,
+      );
+
+      // Stock should remain unchanged after a failed order
+      expect(batch.availableQuantity, 30);
+      expect(service.orders.isEmpty, true);
+    });
+
+    test('Reject an order from an unregistered customer', () {
+      final service = NurseryService();
+
+      final type = SeedlingType(
+        id: 'S001',
+        name: 'Tomato',
+        growingDays: 30,
+        price: 1000,
+        minimumStock: 10,
+      );
+
+      service.addSeedlingType(type);
+
+      final batch = ProductionBatch(
+        id: 'B001',
+        seedlingType: type,
+        sowingDate: DateTime(2026, 1, 1),
+        quantity: 100,
+      );
+
+      batch.approveAsReady(approvedQuantity: 100);
+      service.addBatch(batch);
+
+      final customer = Customer(
+        id: 'C001',
+        name: 'Dara',
+        phone: '012345678',
+        address: 'Phnom Penh',
+      );
+
+      final order = CustomerOrder(
+        id: 'O001',
+        customer: customer,
+        date: DateTime(2026, 2, 1),
+        details: [
+          OrderDetail(
+            batch: batch,
+            quantity: 10,
+            unitPrice: 1000,
+          ),
+        ],
+      );
+
+      expect(
+        () => service.addOrder(order),
+        throwsArgumentError,
+      );
+    });
   });
 
   // payment test
@@ -526,6 +767,304 @@ void main() {
 
       expect(
         () => service.addPayment('O999', payment),
+        throwsArgumentError,
+      );
+    });
+
+    test('Reject a payment greater than the remaining balance', () {
+      final service = NurseryService();
+
+      final customer = Customer(
+        id: 'C001',
+        name: 'Dara',
+        phone: '012345678',
+        address: 'Phnom Penh',
+      );
+
+      service.addCustomer(customer);
+
+      final type = SeedlingType(
+        id: 'S001',
+        name: 'Tomato',
+        growingDays: 30,
+        price: 1000,
+        minimumStock: 10,
+      );
+
+      service.addSeedlingType(type);
+
+      final batch = ProductionBatch(
+        id: 'B001',
+        seedlingType: type,
+        sowingDate: DateTime(2026, 1, 1),
+        quantity: 100,
+      );
+
+      batch.approveAsReady(approvedQuantity: 100);
+      service.addBatch(batch);
+
+      final order = CustomerOrder(
+        id: 'O001',
+        customer: customer,
+        date: DateTime(2026, 2, 1),
+        details: [
+          OrderDetail(
+            batch: batch,
+            quantity: 10,
+            unitPrice: 1000,
+          ),
+        ],
+      );
+
+      service.addOrder(order);
+
+      final payment = Payment(
+        id: 'P001',
+        amount: 10001,
+        date: DateTime(2026, 2, 2),
+        method: PaymentMethod.cash,
+      );
+
+      expect(
+        () => service.addPayment('O001', payment),
+        throwsArgumentError,
+      );
+
+      // The order should remain unchanged after a failed payment
+      expect(order.payments.isEmpty, true);
+      expect(order.paymentStatus, PaymentStatus.unpaid);
+    });
+
+    test('Mark the order as paid when payments equal the total', () {
+      final service = NurseryService();
+
+      final customer = Customer(
+        id: 'C001',
+        name: 'Dara',
+        phone: '012345678',
+        address: 'Phnom Penh',
+      );
+
+      service.addCustomer(customer);
+
+      final type = SeedlingType(
+        id: 'S001',
+        name: 'Tomato',
+        growingDays: 30,
+        price: 1000,
+        minimumStock: 10,
+      );
+
+      service.addSeedlingType(type);
+
+      final batch = ProductionBatch(
+        id: 'B001',
+        seedlingType: type,
+        sowingDate: DateTime(2026, 1, 1),
+        quantity: 100,
+      );
+
+      batch.approveAsReady(approvedQuantity: 100);
+      service.addBatch(batch);
+
+      final order = CustomerOrder(
+        id: 'O001',
+        customer: customer,
+        date: DateTime(2026, 2, 1),
+        details: [
+          OrderDetail(
+            batch: batch,
+            quantity: 10,
+            unitPrice: 1000,
+          ),
+        ],
+      );
+
+      service.addOrder(order);
+
+      final payment1 = Payment(
+        id: 'P001',
+        amount: 4000,
+        date: DateTime(2026, 2, 2),
+        method: PaymentMethod.cash,
+      );
+
+      final payment2 = Payment(
+        id: 'P002',
+        amount: 6000,
+        date: DateTime(2026, 2, 3),
+        method: PaymentMethod.bankTransfer,
+      );
+
+      service.addPayment('O001', payment1);
+      service.addPayment('O001', payment2);
+
+      expect(order.payments.length, 2);
+      expect(order.paid, 10000);
+      expect(order.balance, 0);
+      expect(order.paymentStatus, PaymentStatus.paid);
+    });
+
+    test('Reject a payment for an order that is already fully paid', () {
+      final service = NurseryService();
+
+      final customer = Customer(
+        id: 'C001',
+        name: 'Dara',
+        phone: '012345678',
+        address: 'Phnom Penh',
+      );
+
+      service.addCustomer(customer);
+
+      final type = SeedlingType(
+        id: 'S001',
+        name: 'Tomato',
+        growingDays: 30,
+        price: 1000,
+        minimumStock: 10,
+      );
+
+      service.addSeedlingType(type);
+
+      final batch = ProductionBatch(
+        id: 'B001',
+        seedlingType: type,
+        sowingDate: DateTime(2026, 1, 1),
+        quantity: 100,
+      );
+
+      batch.approveAsReady(approvedQuantity: 100);
+      service.addBatch(batch);
+
+      final order = CustomerOrder(
+        id: 'O001',
+        customer: customer,
+        date: DateTime(2026, 2, 1),
+        details: [
+          OrderDetail(
+            batch: batch,
+            quantity: 10,
+            unitPrice: 1000,
+          ),
+        ],
+      );
+
+      service.addOrder(order);
+
+      final payment1 = Payment(
+        id: 'P001',
+        amount: 10000,
+        date: DateTime(2026, 2, 2),
+        method: PaymentMethod.khqr,
+      );
+
+      final payment2 = Payment(
+        id: 'P002',
+        amount: 1,
+        date: DateTime(2026, 2, 3),
+        method: PaymentMethod.cash,
+      );
+
+      service.addPayment('O001', payment1);
+
+      expect(
+        () => service.addPayment('O001', payment2),
+        throwsArgumentError,
+      );
+
+      expect(order.payments.length, 1);
+    });
+
+    test('Reject duplicate payment ID', () {
+      final service = NurseryService();
+
+      final customer = Customer(
+        id: 'C001',
+        name: 'Dara',
+        phone: '012345678',
+        address: 'Phnom Penh',
+      );
+
+      service.addCustomer(customer);
+
+      final type = SeedlingType(
+        id: 'S001',
+        name: 'Tomato',
+        growingDays: 30,
+        price: 1000,
+        minimumStock: 10,
+      );
+
+      service.addSeedlingType(type);
+
+      final batch = ProductionBatch(
+        id: 'B001',
+        seedlingType: type,
+        sowingDate: DateTime(2026, 1, 1),
+        quantity: 100,
+      );
+
+      batch.approveAsReady(approvedQuantity: 100);
+      service.addBatch(batch);
+
+      final order = CustomerOrder(
+        id: 'O001',
+        customer: customer,
+        date: DateTime(2026, 2, 1),
+        details: [
+          OrderDetail(
+            batch: batch,
+            quantity: 10,
+            unitPrice: 1000,
+          ),
+        ],
+      );
+
+      service.addOrder(order);
+
+      final payment1 = Payment(
+        id: 'P001',
+        amount: 5000,
+        date: DateTime(2026, 2, 2),
+        method: PaymentMethod.cash,
+      );
+
+      final payment2 = Payment(
+        id: 'P001',
+        amount: 1000,
+        date: DateTime(2026, 2, 3),
+        method: PaymentMethod.cash,
+      );
+
+      service.addPayment('O001', payment1);
+
+      expect(
+        () => service.addPayment('O001', payment2),
+        throwsArgumentError,
+      );
+
+      expect(order.payments.length, 1);
+    });
+
+    test('Reject a payment amount of zero or less', () {
+      expect(
+        () => Payment(
+          id: 'P001',
+          amount: 0,
+          date: DateTime(2026, 2, 2),
+          method: PaymentMethod.cash,
+        ),
+        throwsArgumentError,
+      );
+
+      expect(
+        () => Payment(
+          id: 'P002',
+          amount: -500,
+          date: DateTime(2026, 2, 2),
+          method: PaymentMethod.cash,
+        ),
         throwsArgumentError,
       );
     });

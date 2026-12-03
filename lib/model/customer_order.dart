@@ -6,7 +6,6 @@ enum PaymentStatus {
   unpaid,
   partiallyPaid,
   paid,
-  overpaid,
 }
 
 class CustomerOrder {
@@ -62,10 +61,8 @@ class CustomerOrder {
       return PaymentStatus.unpaid;
     } else if (paid < total) {
       return PaymentStatus.partiallyPaid;
-    } else if (paid == total) {
-      return PaymentStatus.paid;
     } else {
-      return PaymentStatus.overpaid;
+      return PaymentStatus.paid;
     }
   }
 
