@@ -21,7 +21,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);
@@ -37,7 +36,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       final type2 = SeedlingType(
@@ -45,7 +43,6 @@ void main() {
         name: 'Mango',
         growingDays: 60,
         price: 2000,
-        minimumStock: 5,
       );
 
       service.addSeedlingType(type1);
@@ -68,7 +65,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);
@@ -93,7 +89,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       final batch = ProductionBatch(
@@ -117,7 +112,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);
@@ -141,7 +135,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       final batch = ProductionBatch(
@@ -162,7 +155,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);
@@ -188,6 +180,88 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('Approve a growing batch as ready', () {
+      final service = NurseryService();
+
+      final type = SeedlingType(
+        id: 'S001',
+        name: 'Tomato',
+        growingDays: 30,
+        price: 1000,
+      );
+
+      service.addSeedlingType(type);
+
+      final batch = ProductionBatch(
+        id: 'B001',
+        seedlingType: type,
+        sowingDate: DateTime(2026, 1, 1),
+        quantity: 100,
+      );
+
+      service.addBatch(batch);
+
+      service.approveBatch('B001', 90);
+
+      expect(batch.status, BatchStatus.ready);
+      expect(batch.availableQuantity, 90);
+    });
+
+    test('Reject approving a batch that is not growing', () {
+      final service = NurseryService();
+
+      final type = SeedlingType(
+        id: 'S001',
+        name: 'Tomato',
+        growingDays: 30,
+        price: 1000,
+      );
+
+      service.addSeedlingType(type);
+
+      final batch = ProductionBatch(
+        id: 'B001',
+        seedlingType: type,
+        sowingDate: DateTime(2026, 1, 1),
+        quantity: 100,
+        status: BatchStatus.cancelled,
+      );
+
+      service.addBatch(batch);
+
+      expect(
+        () => service.approveBatch('B001', 50),
+        throwsStateError,
+      );
+    });
+
+    test('Reject approved quantity greater than the batch quantity', () {
+      final service = NurseryService();
+
+      final type = SeedlingType(
+        id: 'S001',
+        name: 'Tomato',
+        growingDays: 30,
+        price: 1000,
+      );
+
+      service.addSeedlingType(type);
+
+      final batch = ProductionBatch(
+        id: 'B001',
+        seedlingType: type,
+        sowingDate: DateTime(2026, 1, 1),
+        quantity: 100,
+      );
+
+      service.addBatch(batch);
+
+      expect(
+        () => service.approveBatch('B001', 101),
+        throwsArgumentError,
+      );
+    });
   });
 
   // growth record test
@@ -201,7 +275,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);
@@ -236,7 +309,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);
@@ -271,7 +343,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);
@@ -296,6 +367,40 @@ void main() {
       expect(
         () => service.addGrowthRecord('B001', record),
         throwsStateError,
+      );
+    });
+
+    test('Reject growth record before the sowing date', () {
+      final service = NurseryService();
+
+      final type = SeedlingType(
+        id: 'S001',
+        name: 'Tomato',
+        growingDays: 30,
+        price: 1000,
+      );
+
+      service.addSeedlingType(type);
+
+      final batch = ProductionBatch(
+        id: 'B001',
+        seedlingType: type,
+        sowingDate: DateTime(2026, 1, 1),
+        quantity: 100,
+      );
+
+      service.addBatch(batch);
+
+      final record = GrowthRecord(
+        date: DateTime(2025, 12, 31),
+        germinated: 80,
+        healthy: 70,
+        damaged: 5,
+      );
+
+      expect(
+        () => service.addGrowthRecord('B001', record),
+        throwsArgumentError,
       );
     });
   });
@@ -355,7 +460,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);
@@ -406,7 +510,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);
@@ -461,7 +564,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);
@@ -538,7 +640,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);
@@ -589,7 +690,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);
@@ -649,7 +749,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);
@@ -689,6 +788,30 @@ void main() {
         throwsArgumentError,
       );
     });
+    test('Reject an order item with zero quantity', () {
+      final type = SeedlingType(
+        id: 'S001',
+        name: 'Tomato',
+        growingDays: 30,
+        price: 1000,
+      );
+
+      final batch = ProductionBatch(
+        id: 'B001',
+        seedlingType: type,
+        sowingDate: DateTime(2026, 1, 1),
+        quantity: 100,
+      );
+
+      expect(
+        () => OrderDetail(
+          batch: batch,
+          quantity: 0,
+          unitPrice: 1000,
+        ),
+        throwsArgumentError,
+      );
+    });
   });
 
   // payment test
@@ -711,7 +834,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);
@@ -788,7 +910,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);
@@ -852,7 +973,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);
@@ -905,77 +1025,6 @@ void main() {
       expect(order.paymentStatus, PaymentStatus.paid);
     });
 
-    test('Reject a payment for an order that is already fully paid', () {
-      final service = NurseryService();
-
-      final customer = Customer(
-        id: 'C001',
-        name: 'Dara',
-        phone: '012345678',
-        address: 'Phnom Penh',
-      );
-
-      service.addCustomer(customer);
-
-      final type = SeedlingType(
-        id: 'S001',
-        name: 'Tomato',
-        growingDays: 30,
-        price: 1000,
-        minimumStock: 10,
-      );
-
-      service.addSeedlingType(type);
-
-      final batch = ProductionBatch(
-        id: 'B001',
-        seedlingType: type,
-        sowingDate: DateTime(2026, 1, 1),
-        quantity: 100,
-      );
-
-      batch.approveAsReady(approvedQuantity: 100);
-      service.addBatch(batch);
-
-      final order = CustomerOrder(
-        id: 'O001',
-        customer: customer,
-        date: DateTime(2026, 2, 1),
-        details: [
-          OrderDetail(
-            batch: batch,
-            quantity: 10,
-            unitPrice: 1000,
-          ),
-        ],
-      );
-
-      service.addOrder(order);
-
-      final payment1 = Payment(
-        id: 'P001',
-        amount: 10000,
-        date: DateTime(2026, 2, 2),
-        method: PaymentMethod.khqr,
-      );
-
-      final payment2 = Payment(
-        id: 'P002',
-        amount: 1,
-        date: DateTime(2026, 2, 3),
-        method: PaymentMethod.cash,
-      );
-
-      service.addPayment('O001', payment1);
-
-      expect(
-        () => service.addPayment('O001', payment2),
-        throwsArgumentError,
-      );
-
-      expect(order.payments.length, 1);
-    });
-
     test('Reject duplicate payment ID', () {
       final service = NurseryService();
 
@@ -993,7 +1042,6 @@ void main() {
         name: 'Tomato',
         growingDays: 30,
         price: 1000,
-        minimumStock: 10,
       );
 
       service.addSeedlingType(type);

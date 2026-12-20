@@ -1,233 +1,213 @@
+
 import '../model/customer.dart';
 import '../model/customer_order.dart';
 import '../model/growth_record.dart';
-import '../model/order_detail.dart';
 import '../model/payment.dart';
 import '../model/production_batch.dart';
 import '../model/seedling_type.dart';
 
-// Manages the main business operation
+// manage the main nursery operations
 class NurseryService {
-  // Stores all nursery data
   final List<SeedlingType> seedlingTypes = [];
   final List<ProductionBatch> batches = [];
   final List<Customer> customers = [];
   final List<CustomerOrder> orders = [];
 
-  // seedling tyoe operation
+  // seedling type operation
 
-  // Adds a new seedling type
+  // add a new seedling type
   void addSeedlingType(SeedlingType type) {
     if (findSeedlingTypeById(type.id) != null) {
       throw ArgumentError('Seedling type ID already exists.');
     }
-
     seedlingTypes.add(type);
   }
 
-  // Finds a seedling type using its id
+  // find a seedling type by id
   SeedlingType? findSeedlingTypeById(String id) {
     for (final type in seedlingTypes) {
       if (type.id == id) {
         return type;
       }
     }
-
     return null;
   }
 
-  // Prodution batch opeation
+  // production batch operation
 
-  // Adds a new production batch.
+  // add a new production batch
   void addBatch(ProductionBatch batch) {
-    // Prevent duplicate batch IDs.
     if (findBatchById(batch.id) != null) {
       throw ArgumentError('Batch ID already exists.');
     }
-
-    // Check whether the seedling type is registered
-    final registeredType = findSeedlingTypeById(batch.seedlingType.id);
-
-    if (registeredType == null ||!identical(registeredType, batch.seedlingType)) {
-      throw ArgumentError('Seedling type does not exist in the nursery.');
+    if (!seedlingTypes.contains(batch.seedlingType)) {
+      throw ArgumentError('Seedling type is not registered.');
     }
-
-    // A production batch must contain at least one seedling
     if (batch.quantity <= 0) {
       throw ArgumentError('Batch quantity must be greater than zero.');
     }
-
     batches.add(batch);
   }
 
-  // Finds a production batch using its id
+  // find a production batch by id
   ProductionBatch? findBatchById(String id) {
     for (final batch in batches) {
       if (batch.id == id) {
         return batch;
       }
     }
-
     return null;
   }
 
-  // Adds a growth record to an existing batch
+  // add a growth record to a batch
   void addGrowthRecord(String batchId, GrowthRecord record) {
     final batch = findBatchById(batchId);
 
     if (batch == null) {
-      throw ArgumentError('Production batch does not exist.');
+      throw ArgumentError('Batch does not exist.');
     }
 
-    // Do not add growth records to cancelled or completed batches.
-    if (batch.status == BatchStatus.cancelled || batch.status == BatchStatus.completed) {
-      throw StateError('Cannot add growth records to this batch.');
+    if (batch.status == BatchStatus.cancelled ||
+        batch.status == BatchStatus.completed) {
+      throw StateError('This batch cannot receive growth records.');
     }
 
-    // Germinated seedlings cannot exceed the batch quantity
     if (record.germinated > batch.quantity) {
-      throw ArgumentError('Germinated quantity exceeds batch quantity.');
+      throw ArgumentError(
+        'Germinated quantity cannot exceed batch quantity.',
+      );
     }
 
-    // Growth records must be added in date order
-    if (batch.growthRecords.isNotEmpty) {
-      final lastRecord = batch.growthRecords.last;
+    if (record.date.isBefore(batch.sowingDate)) {
+      throw ArgumentError(
+        'Growth record cannot be before the sowing date.',
+      );
+    }
 
-      if (record.date.isBefore(lastRecord.date)) {
-        throw ArgumentError(
-          'Growth record date cannot be earlier than the previous record.',
-        );
-      }
+    if (batch.growthRecords.isNotEmpty &&
+        record.date.isBefore(batch.growthRecords.last.date)) {
+      throw ArgumentError(
+        'Growth records must be added in date order.',
+      );
     }
 
     batch.addGrowthRecord(record);
   }
-  // Customer operation
 
-  // Registers a new customer
+  // approve a batch and update its available quantity
+  void approveBatch(String batchId, int approvedQuantity) {
+    final batch = findBatchById(batchId);
+
+    if (batch == null) {
+      throw ArgumentError('Batch does not exist.');
+    }
+
+    if (batch.status != BatchStatus.growing) {
+      throw StateError('Only growing batches can be approved.');
+    }
+
+    if (approvedQuantity <= 0 ||
+        approvedQuantity > batch.quantity) {
+      throw ArgumentError(
+        'Approved quantity must be between 1 and batch quantity.',
+      );
+    }
+
+    batch.approveAsReady(approvedQuantity: approvedQuantity);
+  }
+
+  // customer operation
+
+  // add a new customer
   void addCustomer(Customer customer) {
     if (findCustomerById(customer.id) != null) {
       throw ArgumentError('Customer ID already exists.');
     }
-
     customers.add(customer);
   }
 
-  // Finds a customer using their id
+  // find a customer by id
   Customer? findCustomerById(String id) {
     for (final customer in customers) {
       if (customer.id == id) {
         return customer;
       }
     }
-
     return null;
   }
 
   // customer order operation
 
-  // Creates an order and reserves the requested seedlings.
+  // add a new order and reduce the batch stock
   void addOrder(CustomerOrder order) {
-    // Prevent duplicate order IDs.
     if (findOrderById(order.id) != null) {
       throw ArgumentError('Order ID already exists.');
     }
 
-    // Check customer is registered
-    final registeredCustomer = findCustomerById(order.customer.id);
-
-    if (registeredCustomer == null ||
-        !identical(registeredCustomer, order.customer)) {
-      throw ArgumentError('Customer does not exist in the nursery.');
+    if (!customers.contains(order.customer)) {
+      throw ArgumentError('Customer is not registered.');
     }
 
-    // An order must contain at least one item.
     if (order.details.isEmpty) {
       throw ArgumentError('Order must contain at least one item.');
     }
 
-    // Store the total requested quantity for each batch
-    final Map<String, int> requestedQuantities = {};
+    // calculate the total quantity needed from each batch
+    final Map<ProductionBatch, int> quantities = {};
 
-    // Validate every order detail before reserving stock
-    for (final OrderDetail detail in order.details) {
-      final batch = findBatchById(detail.batch.id);
+    for (final detail in order.details) {
+      final batch = detail.batch;
 
-      // Check batch exists
-      if (batch == null || !identical(batch, detail.batch)) {
-        throw ArgumentError('Production batch does not exist.');
+      if (!batches.contains(batch)) {
+        throw ArgumentError('Batch is not registered.');
       }
 
-      // Only ready batches can be ordered
       if (batch.status != BatchStatus.ready) {
         throw StateError('Only ready batches can be ordered.');
       }
 
-      // Check the requested quantity
-      if (detail.quantity <= 0) {
-        throw ArgumentError('Order quantity must be greater than zero.');
-      }
-
-      // Check the unit price
-      if (detail.unitPrice < 0) {
-        throw ArgumentError('Unit price cannot be negative.');
-      }
-
-      // Add the requested quantity to the batch total
-      requestedQuantities[batch.id] = (requestedQuantities[batch.id] ?? 0) + detail.quantity;
+      quantities[batch] =
+          (quantities[batch] ?? 0) + detail.quantity;
     }
 
-    // Check the total requested quantity against available stock
-    for (final entry in requestedQuantities.entries) {
-      final batch = findBatchById(entry.key);
-
-      if (batch == null) {
-        throw ArgumentError('Production batch does not exist.');
-      }
-
-      if (entry.value > batch.availableQuantity) {
+    // check stock before reducing any quantity
+    for (final entry in quantities.entries) {
+      if (entry.value > entry.key.availableQuantity) {
         throw StateError(
-          'Not enough seedlings available in batch ${batch.id}.',
+          'Not enough seedlings in batch ${entry.key.id}.',
         );
       }
     }
 
-    // Reserve stock only after all items pass validation
-    for (final entry in requestedQuantities.entries) {
-      final batch = findBatchById(entry.key);
-
-      if (batch != null) {
-        batch.reserve(entry.value);
-      }
+    // reduce the stock after all checks pass
+    for (final entry in quantities.entries) {
+      entry.key.reduceStock(entry.value);
     }
 
-    // Save the order
     orders.add(order);
   }
 
-  // Finds an order using its id
+  // find an order by id
   CustomerOrder? findOrderById(String id) {
     for (final order in orders) {
       if (order.id == id) {
         return order;
       }
     }
-
     return null;
   }
 
   // payment operation
 
-  // Adds a payment to an existing order
+  // add a payment to an order
   void addPayment(String orderId, Payment payment) {
     final order = findOrderById(orderId);
 
-    // Check whether the order exists
     if (order == null) {
-      throw ArgumentError('Customer order does not exist.');
+      throw ArgumentError('Order does not exist.');
     }
 
-    // Prevent the same payment id from being used twice
+    // check whether the payment id already exists
     for (final existingOrder in orders) {
       for (final existingPayment in existingOrder.payments) {
         if (existingPayment.id == payment.id) {
@@ -236,12 +216,13 @@ class NurseryService {
       }
     }
 
-    // The payment cannot be more than the remaining balance
+    // prevent payment from exceeding the remaining balance
     if (payment.amount > order.balance) {
-      throw ArgumentError('Payment amount cannot exceed the remaining balance.');
+      throw ArgumentError(
+        'Payment cannot exceed the remaining balance.',
+      );
     }
 
-    // Add the payment to the order
-    order.addPayment(payment);
+    order.payments.add(payment);
   }
 }
