@@ -1,28 +1,25 @@
 import 'package:flutter/material.dart';
 
+import 'data/sample_data.dart';
+import 'service/nursery_service.dart';
+import 'ui/screens/home_screen.dart';
+import 'ui/widgets/app_theme.dart';
+
 void main() {
-  runApp(const SeedlingNurseryApp());
+  runApp(SeedlingNurseryApp(nurseryService: createNurseryService()));
 }
 
 class SeedlingNurseryApp extends StatelessWidget {
-  const SeedlingNurseryApp({super.key});
+  final NurseryService nurseryService;
+
+  const SeedlingNurseryApp({super.key, required this.nurseryService});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Seedling Nursery Management',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
-        useMaterial3: true,
-      ),
-      home: const Scaffold(
-        body: Center(
-          child: Text(
-            'Seedling Nursery Management',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-          ),
-        ),
-      ),
+      theme: buildAppTheme(),
+      home: HomeScreen(nurseryService: nurseryService),
     );
   }
 }

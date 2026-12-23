@@ -3,7 +3,6 @@ import 'order_detail.dart';
 import 'payment.dart';
 
 enum PaymentStatus {
-  unpaid,
   partiallyPaid,
   paid,
 }
@@ -45,10 +44,6 @@ class CustomerOrder {
   double get balance => total - paid;
 
   PaymentStatus get paymentStatus {
-    if (paid == 0) {
-      return PaymentStatus.unpaid;
-    }
-
     if (paid < total) {
       return PaymentStatus.partiallyPaid;
     }
